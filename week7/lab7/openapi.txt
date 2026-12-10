@@ -1,0 +1,14 @@
+largest devices limit: 50 (default 20)
+methods on /api/v1/acl/entries/{id}: ['GET', 'DELETE']
+Idempotency-Key: A unique key for this change. Retrying with the same key and the same body returns the first result instead of adding the entry again (response header Idempotent-Replayed: true). The same key with a different body is rejected with 422.
+site filter: {'enum': ['kl-hq', 'pj-dc', 'penang', 'johor']} - Only devices at this site.
+
+$ curl -si "http://api:8000/api/v1/devices?site=penang&limit=50" -H "Authorization: Bearer $TOKEN"
+HTTP/1.1 200 OK
+X-Total-Count: 61
+  sw-penang-001 10.45.202.1 N9K-C93180YC
+  sw-penang-002 10.45.202.2 C9200L-24T
+  sw-penang-003 10.45.202.3 N9K-C93180YC
+  sw-penang-004 10.45.202.4 N9K-C93180YC
+  sw-penang-005 10.45.202.5 ISR4331
+  ... 50 on this page; next: http://api:8000/api/v1/devices?limit=50&cursor=c3ctcGVuYW5nLTA1MA&site=penang
