@@ -1,0 +1,34 @@
+# bad-no-deny.yaml: no deny entry
+# intent.yaml: what the lab API should hold. sync.py makes it so, but only after
+# validate.py has checked this file against its schema, wic2005-intent.yang.
+#
+# My block is 10.45.0.0/16 (last 4 digits 1945, NN = 45). Each VLAN N uses 10.45.N.0/24, so the
+# ACL below reads as traffic between VLANs: VLAN 30's guests are 10.45.30.0/24, and so on.
+#
+# The rules (all enforced by wic2005-intent.yang, not by comments or Python):
+#   - at least 6 VLANs, ids 2 to 4094, each listed once; names of 1 to 32 letters, digits, '-' or '_';
+#   - at least 4 ACL entries, each with a description that is unique;
+#   - addresses only from 10.45.0.0/16, always written as prefixes with a length (10.45.20.10/32);
+#   - at least one permit, one deny, and one entry with a port;
+#   - a port only on tcp or udp entries, 1 to 65535; protocol is tcp, udp, icmp or any (default any).
+# Anything on the API that ISN'T here is removed by sync.py (except VLAN 1): this file is the
+# whole truth. The ACL is an ordered list, first match wins.
+
+student_id_last4: "1945"
+
+vlans:
+  - {id: 10, name: staff}         # was "users" on a fresh API: sync.py renames it
+  - {id: 20, name: servers}       # already right on a fresh API: left alone
+  - {id: 30, name: guest-wifi}
+  - {id: 40, name: voice}
+  - {id: 50, name: cctv}
+  - {id: 60, name: netmgmt}
+  # VLAN 99 "old-guest" is on a fresh API but not here: sync.py deletes it.
+
+acl:
+  - {action: permit, src: 10.45.60.0/24, dst: 10.45.0.0/16, protocol: icmp, description: netmgmt-ping-all}
+  - {action: permit, src: 10.45.60.0/24, dst: 10.45.20.0/24, protocol: tcp, port: 22, description: netmgmt-ssh-servers}
+  - {action: permit, src: 10.45.10.0/24, dst: 10.45.20.0/24, protocol: tcp, port: 443, description: staff-https-servers}
+  - {action: permit, src: 10.45.40.0/24, dst: 10.45.20.0/24, protocol: udp, port: 5060, description: voice-sip-to-pbx}
+  - {action: permit, src: 10.45.50.0/24, dst: 10.45.10.0/24, protocol: any, description: cctv-isolated-from-staff}
+  - {action: permit, src: 10.45.30.0/24, dst: 10.45.0.0/16, protocol: any, description: guests-internet-only}
