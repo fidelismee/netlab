@@ -31,3 +31,22 @@ All commands ran in the `yanglab` container (`python:3.12`, with `/lab` = this f
 - **The second half, `x--ro interfaces-state`,** is the pre-NMDA state tree. `x` means deprecated.
   It mirrors the `ro` nodes of `interfaces`. Since NMDA, the same `interfaces` tree is read from the
   `<operational>` datastore instead, but the old tree stays for old clients.
+
+### Step 2 — Augment, and finding my way ([`lab8/step2.txt`](lab8/step2.txt))
+
+`ietf-ip` has no top-level container of its own. It is two augments, `augment
+"/if:interfaces/if:interface"` (line 148) and one into the deprecated `interfaces-state` (line 560).
+The combined tree marks every node it adds with `ip:`. `ipv4!` is a presence container: if it
+exists, IPv4 is on. `(ip:subnet)` is a choice between `prefix-length` and `netmask`, and `netmask`
+also depends on the feature `{ipv4-non-contiguous-netmasks}?`.
+
+For my address **10.45.1.1/24 on eth1**:
+
+- **Path to its prefix length:**
+  `/interfaces/interface[name='eth1']/ipv4/address[ip='10.45.1.1']/prefix-length`
+  (`address` is a list keyed by `ip`, so the address is part of the path).
+- **RESTCONF URL for the same leaf:**
+  `/restconf/data/ietf-interfaces:interfaces/interface=eth1/ietf-ip:ipv4/address=10.45.1.1/prefix-length`.
+  The module name appears at the top (`ietf-interfaces:`), and again where the tree crosses into
+  the augmenting module (`ietf-ip:ipv4`). Below that, nodes inherit `ietf-ip`, so `address` and
+  `prefix-length` need no prefix.

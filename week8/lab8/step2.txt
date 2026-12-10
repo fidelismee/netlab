@@ -1,0 +1,30 @@
+$ pyang -f tree $M/ietf/ietf-ip.yang | head
+module: ietf-ip
+
+  augment /if:interfaces/if:interface:
+    +--rw ipv4!
+    |  +--rw enabled?      boolean
+    |  +--rw forwarding?   boolean
+    |  +--rw mtu?          uint16
+    |  +--rw address* [ip]
+    |  |  +--rw ip                     inet:ipv4-address-no-zone
+    |  |  +--rw (subnet)
+
+$ pyang -f tree --tree-path /interfaces/interface/ipv4/address $M/ietf/ietf-interfaces.yang $M/ietf/ietf-ip.yang
+module: ietf-interfaces
+  +--rw interfaces
+     +--rw interface* [name]
+        +--rw ip:ipv4!
+           +--rw ip:address* [ip]
+              +--rw ip:ip                     inet:ipv4-address-no-zone
+              +--rw (ip:subnet)
+              |  +--:(ip:prefix-length)
+              |  |  +--rw ip:prefix-length?   uint8
+              |  +--:(ip:netmask)
+              |     +--rw ip:netmask?         yang:dotted-quad {ipv4-non-contiguous-netmasks}?
+              +--ro ip:origin?                ip-address-origin
+
+
+$ grep -n "augment" $M/ietf/ietf-ip.yang
+148:  augment "/if:interfaces/if:interface" {
+560:  augment "/if:interfaces-state/if:interface" {
