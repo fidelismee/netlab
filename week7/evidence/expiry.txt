@@ -1,0 +1,163 @@
+### expiry.txt — fresh API, tokens last 3 s, 2 requests/s: sync.py must log in again and converge
+Thu Dec 10 08:38:39 UTC 2026
+Lab API for student …1945: 245 devices on 10.45.0.0/16, tokens last 3s, 2 requests/s per token. Listening on port 8000.
+
+$ python3 -u sync.py intent.yaml
+Intent intent.yaml: 6 VLANs, 6 ACL entries, API http://api:8000
+Reading the current state...
+    logged in as netops
+  the API has 4 VLANs and 0 ACL entries
+Plan: 12 changes
+  ~ rename VLAN 10 users → staff           PUT /api/v1/vlans/10
+  + create VLAN 30 guest-wifi              PUT /api/v1/vlans/30
+  + create VLAN 40 voice                   PUT /api/v1/vlans/40
+  + create VLAN 50 cctv                    PUT /api/v1/vlans/50
+  + create VLAN 60 netmgmt                 PUT /api/v1/vlans/60
+  - delete VLAN 99 old-guest               DELETE /api/v1/vlans/99
+  + add ACL entry at position 1: permit 10.45.60.0/24 → 10.45.0.0/16 icmp (netmgmt-ping-all)
+  + add ACL entry at position 2: permit 10.45.60.0/24 → 10.45.20.0/24 tcp/22 (netmgmt-ssh-servers)
+  + add ACL entry at position 3: permit 10.45.10.0/24 → 10.45.20.0/24 tcp/443 (staff-https-servers)
+  + add ACL entry at position 4: permit 10.45.40.0/24 → 10.45.20.0/24 udp/5060 (voice-sip-to-pbx)
+  + add ACL entry at position 5: deny 10.45.50.0/24 → 10.45.10.0/24 any (cctv-isolated-from-staff)
+  + add ACL entry at position 6: deny 10.45.30.0/24 → 10.45.0.0/16 any (guests-internet-only)
+Applying (run 6ff4e7454739)...
+    PUT /api/v1/vlans/10: 429 rate limited — waiting 1s
+  ok  renamed VLAN 10 staff
+  ok  created VLAN 30 guest-wifi
+    PUT /api/v1/vlans/40: 429 rate limited — waiting 1s
+  ok  created VLAN 40 voice
+  ok  created VLAN 50 cctv
+    PUT /api/v1/vlans/60: 429 rate limited — waiting 1s
+    PUT /api/v1/vlans/60: 401 token expired — logging in again
+    logged in as netops
+  ok  created VLAN 60 netmgmt
+  ok  deleted VLAN 99 old-guest
+    POST /api/v1/acl/entries: 429 rate limited — waiting 1s
+  ok  added ACL entry 1 at position 1
+  ok  added ACL entry 2 at position 2
+    POST /api/v1/acl/entries: 429 rate limited — waiting 1s
+  ok  added ACL entry 3 at position 3
+  ok  added ACL entry 4 at position 4
+    POST /api/v1/acl/entries: 429 rate limited — waiting 1s
+    POST /api/v1/acl/entries: 401 token expired — logging in again
+    logged in as netops
+  ok  added ACL entry 5 at position 5
+  ok  added ACL entry 6 at position 6
+Checking: reading the state back...
+    GET /api/v1/vlans: 429 rate limited — waiting 1s
+28 requests sent, 20 of them writes (retries included).
+MATCH: the API holds exactly the intent — 6 VLANs (plus VLAN 1) and 6 ACL entries, in order.
+
+$ curl -s http://api:8000/api/v1/lab/audit
+{
+  "writes": 12,
+  "items": [
+    {
+      "seq": 1,
+      "time": "08:38:45",
+      "method": "PUT",
+      "path": "/api/v1/vlans/10",
+      "status": 200,
+      "change": "set VLAN 10 staff"
+    },
+    {
+      "seq": 2,
+      "time": "08:38:45",
+      "method": "PUT",
+      "path": "/api/v1/vlans/30",
+      "status": 201,
+      "change": "created VLAN 30 guest-wifi"
+    },
+    {
+      "seq": 3,
+      "time": "08:38:46",
+      "method": "PUT",
+      "path": "/api/v1/vlans/40",
+      "status": 201,
+      "change": "created VLAN 40 voice"
+    },
+    {
+      "seq": 4,
+      "time": "08:38:46",
+      "method": "PUT",
+      "path": "/api/v1/vlans/50",
+      "status": 201,
+      "change": "created VLAN 50 cctv"
+    },
+    {
+      "seq": 5,
+      "time": "08:38:47",
+      "method": "PUT",
+      "path": "/api/v1/vlans/60",
+      "status": 201,
+      "change": "created VLAN 60 netmgmt"
+    },
+    {
+      "seq": 6,
+      "time": "08:38:47",
+      "method": "DELETE",
+      "path": "/api/v1/vlans/99",
+      "status": 204,
+      "change": "deleted VLAN 99"
+    },
+    {
+      "seq": 7,
+      "time": "08:38:48",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 1: permit 10.45.60.0/24 \u2192 10.45.0.0/16 icmp"
+    },
+    {
+      "seq": 8,
+      "time": "08:38:48",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 2: permit 10.45.60.0/24 \u2192 10.45.20.0/24 tcp/22"
+    },
+    {
+      "seq": 9,
+      "time": "08:38:49",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 3: permit 10.45.10.0/24 \u2192 10.45.20.0/24 tcp/443"
+    },
+    {
+      "seq": 10,
+      "time": "08:38:49",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 4: permit 10.45.40.0/24 \u2192 10.45.20.0/24 udp/5060"
+    },
+    {
+      "seq": 11,
+      "time": "08:38:50",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 5: deny 10.45.50.0/24 \u2192 10.45.10.0/24 any"
+    },
+    {
+      "seq": 12,
+      "time": "08:38:50",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 6: deny 10.45.30.0/24 \u2192 10.45.0.0/16 any"
+    }
+  ]
+}
+
+$ python3 -u sync.py intent.yaml
+Intent intent.yaml: 6 VLANs, 6 ACL entries, API http://api:8000
+Reading the current state...
+    logged in as netops
+  the API has 7 VLANs and 6 ACL entries
+Plan: 0 changes — the API already matches the intent.
+Checking: reading the state back...
+    GET /api/v1/vlans: 429 rate limited — waiting 1s
+6 requests sent, 0 of them writes (retries included).
+MATCH: the API holds exactly the intent — 6 VLANs (plus VLAN 1) and 6 ACL entries, in order.

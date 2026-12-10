@@ -1,0 +1,24 @@
+### second-run.txt — same API as apply.txt, chaos still on: run sync.py again
+Thu Dec 10 08:38:37 UTC 2026
+
+$ curl -s http://api:8000/api/v1/lab/chaos
+{
+  "lose_responses": 0.3,
+  "errors_503": 0.2
+}
+
+$ curl -s http://api:8000/api/v1/lab/audit | python3 -c 'import json,sys; print("audit writes before:", json.load(sys.stdin)["writes"])'
+audit writes before: 12
+
+$ python3 -u sync.py intent.yaml
+Intent intent.yaml: 6 VLANs, 6 ACL entries, API http://api:8000
+Reading the current state...
+    logged in as netops
+  the API has 7 VLANs and 6 ACL entries
+Plan: 0 changes — the API already matches the intent.
+Checking: reading the state back...
+5 requests sent, 0 of them writes (retries included).
+MATCH: the API holds exactly the intent — 6 VLANs (plus VLAN 1) and 6 ACL entries, in order.
+
+$ curl -s http://api:8000/api/v1/lab/audit | python3 -c 'import json,sys; print("audit writes after:", json.load(sys.stdin)["writes"])'
+audit writes after: 12

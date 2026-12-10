@@ -1,0 +1,29 @@
+### dry-run.txt — sync.py --dry-run against a fresh API, then the audit: no writes
+Thu Dec 10 08:37:43 UTC 2026
+Lab API for student …1945: 245 devices on 10.45.0.0/16, tokens last 600s, 5 requests/s per token. Listening on port 8000.
+
+$ python3 -u sync.py intent.yaml --dry-run
+Intent intent.yaml: 6 VLANs, 6 ACL entries, API http://api:8000
+Reading the current state...
+    logged in as netops
+  the API has 4 VLANs and 0 ACL entries
+Plan: 12 changes
+  ~ rename VLAN 10 users → staff           PUT /api/v1/vlans/10
+  + create VLAN 30 guest-wifi              PUT /api/v1/vlans/30
+  + create VLAN 40 voice                   PUT /api/v1/vlans/40
+  + create VLAN 50 cctv                    PUT /api/v1/vlans/50
+  + create VLAN 60 netmgmt                 PUT /api/v1/vlans/60
+  - delete VLAN 99 old-guest               DELETE /api/v1/vlans/99
+  + add ACL entry at position 1: permit 10.45.60.0/24 → 10.45.0.0/16 icmp (netmgmt-ping-all)
+  + add ACL entry at position 2: permit 10.45.60.0/24 → 10.45.20.0/24 tcp/22 (netmgmt-ssh-servers)
+  + add ACL entry at position 3: permit 10.45.10.0/24 → 10.45.20.0/24 tcp/443 (staff-https-servers)
+  + add ACL entry at position 4: permit 10.45.40.0/24 → 10.45.20.0/24 udp/5060 (voice-sip-to-pbx)
+  + add ACL entry at position 5: deny 10.45.50.0/24 → 10.45.10.0/24 any (cctv-isolated-from-staff)
+  + add ACL entry at position 6: deny 10.45.30.0/24 → 10.45.0.0/16 any (guests-internet-only)
+Dry run: nothing changed. 3 requests, 0 writes.
+
+$ curl -s http://api:8000/api/v1/lab/audit
+{
+  "writes": 0,
+  "items": []
+}
