@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Week 7 assignment: make the lab API hold exactly what intent.yaml says.
+"""Week 8 assignment: make the lab API hold exactly what intent.yaml says — if the model allows it.
 
     python3 sync.py intent.yaml --dry-run    # print the plan; change nothing
     python3 sync.py intent.yaml              # plan, apply, then check the result
@@ -7,7 +7,11 @@
 Reads LAB_API_URL (default http://api:8000), LAB_USERNAME and LAB_PASSWORD from the environment;
 no token or password is ever written in this file.
 
-How it works: read the API's current VLANs and ACL, compare them with the intent, and print a
+How it works: first, the gate. validate.py checks the intent against wic2005-intent.yang with
+yanglint; if the model rejects it, sync.py prints why and stops before it logs in, reads or plans
+anything. No rule is checked in Python any more: the model holds them all.
+
+Then: read the API's current VLANs and ACL, compare them with the intent, and print a
 plan of creates, changes and deletes. Then apply the plan with requests that are safe to retry
 (PUT and DELETE for VLANs, DELETE for ACL entries, and POST only with an Idempotency-Key chosen
 before the first attempt), read the state back and say whether it matches. If the API already
@@ -15,11 +19,9 @@ matches, the plan is empty and not a single write is sent.
 """
 import argparse
 import hashlib
-import ipaddress
 import json
 import os
 import random
-import re
 import sys
 import time
 import uuid
@@ -27,9 +29,9 @@ import uuid
 import requests
 import yaml
 
+from validate import validate
+
 API = os.environ.get("LAB_API_URL", "http://api:8000").rstrip("/")
-NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
-PROTOCOLS = ("any", "tcp", "udp", "icmp")
 ACL_FIELDS = ("action", "src", "dst", "protocol", "port", "description")
 # 503s or lost responses in a row before giving up on one request. Under the assignment's chaos
 # (30% lost, 20% 503) an attempt fails 44% of the time: 6 tries gave up on ~0.7% of requests
@@ -38,7 +40,7 @@ MAX_FAILURES = 10
 MAX_BACKOFF = 8  # seconds: 1, 2, 4, 8, 8, 8...
 
 
-# ---------- intent: load and validate ----------
+# ---------- intent: load (validate.py has checked it already) ----------
 
 def load_intent(path):
     with open(path, encoding="utf-8") as f:
@@ -50,59 +52,6 @@ def acl_entry(raw):
     return {"action": raw.get("action"), "src": raw.get("src"), "dst": raw.get("dst"),
             "protocol": raw.get("protocol", "any"), "port": raw.get("port"),
             "description": raw.get("description", "")}
-
-
-def check_intent(intent):
-    """Return a list of readable problems with the intent; an empty list means it's usable."""
-    problems = []
-    last4 = str(intent.get("student_id_last4", ""))
-    if not re.fullmatch(r"\d{4}", last4):
-        return ["student_id_last4 must be the last 4 digits of your student ID, in quotes"]
-    block = ipaddress.ip_network(f"10.{int(last4[2:])}.0.0/16")
-
-    vlans = intent.get("vlans") or []
-    seen = set()
-    for v in vlans:
-        vid, name = v.get("id"), v.get("name")
-        if not isinstance(vid, int) or not 2 <= vid <= 4094:
-            problems.append(f"VLAN {vid!r}: id must be 2 to 4094 (VLAN 1 belongs to the API)")
-        elif vid in seen:
-            problems.append(f"VLAN {vid}: listed twice")
-        seen.add(vid)
-        if not isinstance(name, str) or not NAME_RE.match(name):
-            problems.append(f"VLAN {vid!r}: name {name!r} must be 1 to 32 letters, digits, '-' or '_'")
-    if len(vlans) < 6:
-        problems.append(f"at least 6 VLANs are required, found {len(vlans)}")
-
-    acl = [acl_entry(e) for e in intent.get("acl") or []]
-    for n, e in enumerate(acl, 1):
-        where = f"ACL entry {n} ({e['description'] or 'no description'})"
-        if e["action"] not in ("permit", "deny"):
-            problems.append(f"{where}: action must be permit or deny")
-        for f in ("src", "dst"):
-            try:
-                net = ipaddress.ip_network(e[f], strict=True)
-            except (ValueError, TypeError):
-                problems.append(f"{where}: {f} {e[f]!r} must be a network in CIDR form, such as 10.45.10.0/24")
-                continue
-            if not net.subnet_of(block):
-                problems.append(f"{where}: {f} {net} is outside your block {block}")
-        if e["protocol"] not in PROTOCOLS:
-            problems.append(f"{where}: protocol must be one of {', '.join(PROTOCOLS)}")
-        if e["port"] is not None and (e["protocol"] not in ("tcp", "udp") or not isinstance(e["port"], int)
-                                      or not 1 <= e["port"] <= 65535):
-            problems.append(f"{where}: port is only for tcp or udp, and must be 1 to 65535")
-        if not isinstance(e["description"], str):
-            problems.append(f"{where}: description must be a string")
-        if e in acl[:n - 1]:
-            problems.append(f"{where}: identical to an earlier entry")
-    if len(acl) < 4:
-        problems.append(f"at least 4 ACL entries are required, found {len(acl)}")
-    if acl and not {"permit", "deny"} <= {e["action"] for e in acl}:
-        problems.append("the ACL needs at least one permit and one deny")
-    if acl and all(e["port"] is None for e in acl):
-        problems.append("at least one ACL entry needs a port")
-    return problems
 
 
 # ---------- plan: pure, so it can be tested without an API ----------
@@ -318,13 +267,14 @@ def main():
     ap.add_argument("--dry-run", action="store_true", help="print the plan and change nothing")
     args = ap.parse_args()
 
+    # The gate: the model decides, before any request (even a login) leaves this script.
+    ok, why = validate(args.intent)
+    if not ok:
+        print(f"INVALID: {args.intent} does not match wic2005-intent.yang; stopping before any request.")
+        print(why)
+        sys.exit(1)
+    print(f"VALID: {args.intent} matches wic2005-intent.yang")
     intent = load_intent(args.intent)
-    problems = check_intent(intent)
-    if problems:
-        print(f"{args.intent} has {len(problems)} problem(s); nothing was sent:")
-        for p in problems:
-            print(f"  - {p}")
-        sys.exit(2)
     print(f"Intent {args.intent}: {len(intent['vlans'])} VLANs, {len(intent['acl'])} ACL entries, API {API}")
 
     client = Client()
