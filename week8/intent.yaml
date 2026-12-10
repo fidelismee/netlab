@@ -1,17 +1,17 @@
-# intent.yaml: what the lab API should hold, for the Week 7 assignment. sync.py makes it so.
+# intent.yaml: what the lab API should hold. sync.py makes it so, but only after
+# validate.py has checked this file against its schema, wic2005-intent.yang.
 #
 # My block is 10.45.0.0/16 (last 4 digits 1945, NN = 45). Each VLAN N uses 10.45.N.0/24, so the
 # ACL below reads as traffic between VLANs: VLAN 30's guests are 10.45.30.0/24, and so on.
 #
-# Requirements:
-#   - at least 6 VLANs (ids 2 to 4094 — VLAN 1 belongs to the API), each with a name
-#     (1 to 32 letters, digits, '-' or '_');
-#   - at least 4 ACL entries, on your own addresses (10.NN.0.0/16), including at least one
-#     permit and one deny, and at least one with a port (tcp or udp only).
+# The rules (all enforced by wic2005-intent.yang, not by comments or Python):
+#   - at least 6 VLANs, ids 2 to 4094, each listed once; names of 1 to 32 letters, digits, '-' or '_';
+#   - at least 4 ACL entries, each with a description that is unique;
+#   - addresses only from 10.45.0.0/16, always written as prefixes with a length (10.45.20.10/32);
+#   - at least one permit, one deny, and one entry with a port;
+#   - a port only on tcp or udp entries, 1 to 65535; protocol is tcp, udp, icmp or any (default any).
 # Anything on the API that ISN'T here is removed by sync.py (except VLAN 1): this file is the
-# whole truth, like Week 2's network.yaml.
-#
-# The ACL is an ordered list, first match wins: sync.py keeps the API's entries in this order.
+# whole truth. The ACL is an ordered list, first match wins.
 
 student_id_last4: "1945"
 
