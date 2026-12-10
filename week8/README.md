@@ -136,9 +136,11 @@ never broken:
 
 By the lecture's table (Part 6, following RFC 7950 §11) **all three** are breaking. Narrowing a
 length, range or pattern makes values that used to be valid invalid: a 10-character passphrase
-that a client sent yesterday is rejected today. So pyang should have caught all three. It compares
-the structure (nodes, `mandatory`, `config`, types), but in 2.7.1 it doesn't compare
-`length` restrictions.
+that a client sent yesterday is rejected today. So pyang should have caught all three. The reason it didn't is in pyang's
+own code: in `pyang/plugins/check_update.py` (2.7.1), `chk_string()` is empty, with the comment
+`# FIXME: see types.py; we can't check the length`. Numeric `range`s *are* compared
+(`chk_range()`), so narrowing a `uint16` range would have been caught; string `length`s and
+`pattern`s are not.
 
 ### Lab wrap-up
 
