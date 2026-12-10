@@ -1,0 +1,31 @@
+$ yanglint -t config -p $M $IF interfaces.json && echo VALID
+VALID
+(exit 0)
+
+== break: prefix length 33
+$ yanglint -t config -p $M $IF /tmp/broken.json && echo VALID
+libyang err : Unsatisfied range - value "33" is out of the allowed range. (/ietf-interfaces:interfaces/interface[name='eth1']/ietf-ip:ipv4/address[ip='10.45.1.1']/prefix-length) (line 14)
+libyang err : Mandatory choice "subnet" data do not exist. (/ietf-interfaces:interfaces/interface[name='eth1']/ietf-ip:ipv4/address[ip='10.45.1.1'])
+YANGLINT[E]: Failed to parse input data file "/tmp/broken.json".
+(exit 1)
+
+== break: type iana-if-type:ethernet
+$ yanglint -t config -p $M $IF /tmp/broken.json && echo VALID
+libyang err : Invalid identityref "iana-if-type:ethernet" value - identity not found in module "iana-if-type". (/ietf-interfaces:interfaces/interface[name='eth1']/type) (line 7)
+libyang err : Mandatory node "type" instance does not exist. (/ietf-interfaces:interfaces/interface[name='eth1'])
+YANGLINT[E]: Failed to parse input data file "/tmp/broken.json".
+(exit 1)
+
+== break: address 10.45.1.300
+$ yanglint -t config -p $M $IF /tmp/broken.json && echo VALID
+libyang err : Failed to convert IPv4 address "10.45.1.300". (/ietf-interfaces:interfaces/interface[name='eth1']/ietf-ip:ipv4/address/ip) (line 12)
+libyang err : List instance is missing its key "ip". (/ietf-interfaces:interfaces/interface[name='eth1']/ietf-ip:ipv4/address) (line 15)
+YANGLINT[E]: Failed to parse input data file "/tmp/broken.json".
+(exit 1)
+
+== break: remove lo0's name
+$ yanglint -t config -p $M $IF /tmp/broken.json && echo VALID
+libyang err : List instance is missing its key "name". (/ietf-interfaces:interfaces/interface) (line 29)
+YANGLINT[E]: Failed to parse input data file "/tmp/broken.json".
+(exit 1)
+

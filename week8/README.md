@@ -50,3 +50,18 @@ For my address **10.45.1.1/24 on eth1**:
   The module name appears at the top (`ietf-interfaces:`), and again where the tree crosses into
   the augmenting module (`ietf-ip:ipv4`). Below that, nodes inherit `ietf-ip`, so `address` and
   `prefix-length` need no prefix.
+
+### Step 3 — Check data against a real model ([`lab8/step3.txt`](lab8/step3.txt))
+
+`interfaces.json` now uses 10.45.1.1/24 on eth1 and 10.45.255.1/32 on lo0, and it is `VALID` with
+`-t config` against `ietf-interfaces`, `ietf-ip` and `iana-if-type`. I made each break on a copy in
+`/tmp`, so the real file was never left broken.
+
+| Break | First message (the cause) | Path reported | Second message (a consequence) |
+| --- | --- | --- | --- |
+| prefix length 33 | `Unsatisfied range - value "33" is out of the allowed range.` | `…/interface[name='eth1']/ietf-ip:ipv4/address[ip='10.45.1.1']/prefix-length` | `Mandatory choice "subnet" data do not exist.` (the bad leaf was dropped, so neither case is left) |
+| type `iana-if-type:ethernet` | `Invalid identityref … identity not found in module "iana-if-type".` | `…/interface[name='eth1']/type` | `Mandatory node "type" instance does not exist.` |
+| address 10.45.1.300 | `Failed to convert IPv4 address "10.45.1.300".` | `…/interface[name='eth1']/ietf-ip:ipv4/address/ip` | `List instance is missing its key "ip".` |
+| lo0 without a name | `List instance is missing its key "name".` | `/ietf-interfaces:interfaces/interface` | — |
+
+The path in the last row stops at `interface`, because without its key the entry can't be named.
