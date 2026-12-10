@@ -1,0 +1,22 @@
+module shared-intent {
+  yang-version 1.1;
+  namespace "urn:wic2005:shared-intent";
+  prefix si;
+  import ietf-inet-types { prefix inet; }
+  description "Scratch: one model for the whole class; the block comes from the owner's id.";
+  revision 2026-12-10 { description "Scratch experiment for G5."; }
+  container intent {
+    leaf student-id-last4 { type string { pattern '[0-9]{4}'; } mandatory true; }
+    list entry {
+      key "description";
+      leaf description { type string; }
+      leaf src {
+        type inet:ipv4-prefix;
+        must "starts-with(., concat('10.', number(substring(/si:intent/si:student-id-last4, 3)), '.'))"
+           + " and number(substring-after(., '/')) >= 16" {
+          error-message "src must be in the owner's block, 10.NN.0.0/16.";
+        }
+      }
+    }
+  }
+}

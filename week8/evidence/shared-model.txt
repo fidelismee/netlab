@@ -1,0 +1,28 @@
+### shared-model.txt — one model for the whole class: the block comes from student-id-last4
+
+15:        must "starts-with(., concat('10.', number(substring(/si:intent/si:student-id-last4, 3)), '.'))"
+16-           + " and number(substring-after(., '/')) >= 16" {
+17:          error-message "src must be in the owner's block, 10.NN.0.0/16.";
+18-        }
+19-      }
+20-    }
+
+$ pyang --strict -p $M/ietf shared-intent.yang && echo CLEAN
+CLEAN
+
+$ yanglint -t config shared-intent.yang t-1945-10.45.0.0_8.json    # {"shared-intent:intent":{"student-id-last4":"1945","entry":[{"description":"x","src":"10.45.0.0/8"}]}}
+libyang err : src must be in the owner's block, 10.NN.0.0/16. (/shared-intent:intent/entry[description='x']/src)
+YANGLINT[E]: Failed to parse input data file "t-1945-10.45.0.0_8.json".
+$ yanglint -t config shared-intent.yang t-1945-10.45.20.0_24.json    # {"shared-intent:intent":{"student-id-last4":"1945","entry":[{"description":"x","src":"10.45.20.0/24"}]}}
+VALID
+$ yanglint -t config shared-intent.yang t-1945-10.7.20.0_24.json    # {"shared-intent:intent":{"student-id-last4":"1945","entry":[{"description":"x","src":"10.7.20.0/24"}]}}
+libyang err : src must be in the owner's block, 10.NN.0.0/16. (/shared-intent:intent/entry[description='x']/src)
+YANGLINT[E]: Failed to parse input data file "t-1945-10.7.20.0_24.json".
+$ yanglint -t config shared-intent.yang t-4207-10.45.0.0_8.json    # {"shared-intent:intent":{"student-id-last4":"4207","entry":[{"description":"x","src":"10.45.0.0/8"}]}}
+libyang err : src must be in the owner's block, 10.NN.0.0/16. (/shared-intent:intent/entry[description='x']/src)
+YANGLINT[E]: Failed to parse input data file "t-4207-10.45.0.0_8.json".
+$ yanglint -t config shared-intent.yang t-4207-10.45.20.0_24.json    # {"shared-intent:intent":{"student-id-last4":"4207","entry":[{"description":"x","src":"10.45.20.0/24"}]}}
+libyang err : src must be in the owner's block, 10.NN.0.0/16. (/shared-intent:intent/entry[description='x']/src)
+YANGLINT[E]: Failed to parse input data file "t-4207-10.45.20.0_24.json".
+$ yanglint -t config shared-intent.yang t-4207-10.7.20.0_24.json    # {"shared-intent:intent":{"student-id-last4":"4207","entry":[{"description":"x","src":"10.7.20.0/24"}]}}
+VALID

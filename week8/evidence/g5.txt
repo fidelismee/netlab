@@ -1,0 +1,33 @@
+### 1. A prefix with host bits set: 10.45.40.5/24
+31:  - {action: permit, src: 10.45.40.5/24, dst: 10.45.20.0/24, protocol: udp, port: 5060, description: voice-sip-to-pbx}
+
+$ python3 validate.py /tmp/hostbits.yaml            # my model
+VALID: /tmp/hostbits.yaml matches wic2005-intent.yang
+(exit 0)
+
+$ POST /api/v1/acl/entries with src 10.45.40.5/24   # the lab API
+HTTP/1.1 422 Unprocessable Entity
+  "error": "src must be a network in CIDR form, such as 10.0.10.0/24"
+
+$ PUT /api/v1/vlans/4095   # the API's 422, for comparison with the model's message
+HTTP/1.1 422 Unprocessable Entity
+  "error": "id must be a VLAN number from 1 to 4094"
+$ python3 validate.py tests/bad-vlan-4095.yaml
+INVALID: tests/bad-vlan-4095.yaml
+libyang err : A VLAN id must be 2 to 4094: VLAN 1 belongs to the API. (/wic2005-intent:intent/vlan/id) (line 6)
+libyang err : List instance is missing its key "id". (/wic2005-intent:intent/vlan) (line 8)
+libyang err : Too few "vlan" instances. (/wic2005-intent:intent/vlan[id='60'])
+
+### 2. Revision 2's log flag, used in an intent
+29:  - {action: permit, src: 10.45.60.0/24, dst: 10.45.20.0/24, protocol: tcp, port: 22, log: true, description: netmgmt-ssh-servers}
+$ python3 validate.py /tmp/log.yaml
+VALID: /tmp/log.yaml matches wic2005-intent.yang
+(exit 0)
+$ python3 validate.py /tmp/log.yaml --emit-json /tmp/log.json; yanglint -t config old/wic2005-intent.yang /tmp/log.json   # revision 1
+libyang err : Node "log" not found as a child of "entry" node. (/wic2005-intent:intent/acl/entry) (line 45)
+YANGLINT[E]: Failed to parse input data file "/tmp/log.json".
+(exit 1)
+$ python3 sync.py /tmp/log.yaml --dry-run | grep -E "VALID|Plan|ssh"
+VALID: /tmp/log.yaml matches wic2005-intent.yang
+Plan: 12 changes
+  + add ACL entry at position 2: permit 10.45.60.0/24 → 10.45.20.0/24 tcp/22 (netmgmt-ssh-servers)
