@@ -1,0 +1,45 @@
+[
+    {
+        "Name": "apilab",
+        "Id": "b197d6330ef7fa8041ccbfe37671d51a5b7dc77bf2dbe9d560af1e798e23f4f8",
+        "Created": "2026-12-10T08:27:53.928973815Z",
+        "Scope": "local",
+        "Driver": "bridge",
+        "EnableIPv6": false,
+        "IPAM": {
+            "Driver": "default",
+            "Options": {},
+            "Config": [
+                {
+                    "Subnet": "172.20.0.0/16",
+                    "Gateway": "172.20.0.1"
+                }
+            ]
+        },
+        "Internal": false,
+        "Attachable": false,
+        "Ingress": false,
+        "ConfigFrom": {
+            "Network": ""
+        },
+        "ConfigOnly": false,
+        "Containers": {
+            "3e1f32d5d79ac5b0e86ff4794b62ce3f1a8d22cc7582760e530d7f0413473824": {
+                "Name": "api",
+                "EndpointID": "fe43e8d828c19fba75cc6f9c6b4a5616e26f48cf75ed93f910b7de25b3ef71b8",
+                "MacAddress": "02:42:ac:14:00:02",
+                "IPv4Address": "172.20.0.2/16",
+                "IPv6Address": ""
+            },
+            "48741168e9c99f68694ce2bde9ca3a7af290cb15db01d33977553619b7ddd812": {
+                "Name": "client",
+                "EndpointID": "d894b20f20816271eaa8f4920bc6995f2e50ebaff79fcd1161ad0c2754c6dde4",
+                "MacAddress": "02:42:ac:14:00:03",
+                "IPv4Address": "172.20.0.3/16",
+                "IPv6Address": ""
+            }
+        },
+        "Options": {},
+        "Labels": {}
+    }
+]

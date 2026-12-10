@@ -1,0 +1,2 @@
+Lab API for student …1945: 245 devices on 10.45.0.0/16, tokens last 600s, 5 requests/s per token. Listening on port 8000.
+08:29:05 172.20.0.3 "GET /api/v1/ HTTP/1.1" 200 -
