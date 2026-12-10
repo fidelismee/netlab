@@ -18,6 +18,13 @@ module wic2005-intent {
      lab API hold. Every rule that Week 7's intent.yaml kept in comments is enforced here.
      Addresses come from my own block, 10.45.0.0/16.";
 
+  revision 2026-12-11 {
+    description
+      "Revision 2: an optional log flag on ACL entries. Backward compatible: nothing removed,
+       nothing narrowed, nothing made mandatory.";
+    reference
+      "WIC2005 Week 8 assignment, G4.";
+  }
   revision 2026-12-10 {
     description
       "Initial revision: VLANs and ACL entries, with every Week 7 rule, plus unique ACL
@@ -164,6 +171,12 @@ module wic2005-intent {
           }
           description
             "Destination port; only on tcp or udp entries.";
+        }
+        leaf log {
+          type boolean;
+          description
+            "Log the packets this entry matches. Optional: when it isn't given, the device's own
+             default applies, so an intent written for revision 1 means exactly what it did.";
         }
       }
     }

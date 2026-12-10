@@ -1,0 +1,45 @@
+### update.txt — revision 2 of wic2005-intent against revision 1 (old/)
+
+$ diff old/wic2005-intent.yang wic2005-intent.yang
+20a21,27
+>   revision 2026-12-11 {
+>     description
+>       "Revision 2: an optional log flag on ACL entries. Backward compatible: nothing removed,
+>        nothing narrowed, nothing made mandatory.";
+>     reference
+>       "WIC2005 Week 8 assignment, G4.";
+>   }
+166a174,179
+>         }
+>         leaf log {
+>           type boolean;
+>           description
+>             "Log the packets this entry matches. Optional: when it isn't given, the device's own
+>              default applies, so an intent written for revision 1 means exactly what it did.";
+
+$ pyang --strict -p $M/ietf wic2005-intent.yang && echo CLEAN
+CLEAN
+
+$ pyang -P $M/ietf --check-update-from old/wic2005-intent.yang wic2005-intent.yang && echo COMPATIBLE
+COMPATIBLE
+(exit 0)
+
+$ python3 validate.py intent.yaml          # my revision-1 intent is still valid under revision 2
+VALID: intent.yaml matches wic2005-intent.yang
+(exit 0)
+
+### A breaking change, in a scratch copy only: remove the protocol value icmp
+$ diff wic2005-intent.yang scratch/wic2005-intent.yang
+151,154d150
+<             enum icmp {
+<               description
+<                 "ICMP.";
+<             }
+
+$ pyang -P $M/ietf --check-update-from old/wic2005-intent.yang scratch/wic2005-intent.yang && echo COMPATIBLE
+scratch/wic2005-intent.yang:142: error: the enum 'icmp', defined at old/wic2005-intent.yang:135 is illegally removed
+scratch/wic2005-intent.yang:142: error: the value for enum 'any', has changed from 3 to 2 (RFC 7950: sec. 11, p5, bullet 1)
+(exit 1)
+
+Why it breaks: my own intent's first entry, netmgmt-ping-all, is protocol icmp. Valid under
+revision 1, it would be rejected under this scratch revision — existing data stops being valid.
