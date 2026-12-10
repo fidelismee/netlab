@@ -33,6 +33,7 @@ class Client:
             user, password = os.environ["LAB_USERNAME"], os.environ["LAB_PASSWORD"]
         except KeyError:
             sys.exit("Set LAB_USERNAME and LAB_PASSWORD in the environment first.")
+        self.requests += 1
         r = requests.post(f"{API}/api/v1/auth/token", json={"username": user, "password": password}, timeout=5)
         r.raise_for_status()
         self.token = r.json()["token"]
@@ -51,8 +52,34 @@ class Client:
         """
         if self.token is None:
             self.login()
-        # TODO: your code here
-        raise NotImplementedError("write get_page()")
+        failures = 0  # 503s and lost responses in a row: these are the ones that give up after 6
+        while True:
+            self.requests += 1
+            try:
+                r = requests.get(url, headers={"Authorization": f"Bearer {self.token}"}, timeout=5)
+            except (requests.ConnectionError, requests.Timeout) as e:
+                r, why = None, f"no response ({type(e).__name__})"
+            if r is not None and r.status_code == 401:
+                print("  401: token expired — logging in again")
+                self.login()
+                continue
+            if r is not None and r.status_code == 429:
+                wait = float(r.headers.get("Retry-After", "1"))
+                print(f"  429: rate limited — waiting {wait:g}s")
+                time.sleep(wait)
+                continue
+            if r is None or r.status_code == 503:
+                failures += 1
+                if r is not None:
+                    why = "503 Service Unavailable"
+                if failures >= 6:
+                    sys.exit(f"giving up on {url}: {why}, {failures} tries in a row")
+                wait = 2 ** (failures - 1) + random.uniform(0, 0.5)  # 1, 2, 4, 8, 16 s, plus jitter
+                print(f"  {why} — retrying in {wait:.1f}s")
+                time.sleep(wait)
+                continue
+            r.raise_for_status()  # any other error: stop, loudly
+            return r
 
     def get_all(self, url):
         """Follow the pages from url to the end. Return (all the items, the X-Total-Count header).
@@ -61,7 +88,16 @@ class Client:
         the response's "next" URL until it's null. Read X-Total-Count from the first response.
         """
         items, total = [], None
-        # TODO: your code here
+        pages = 0
+        while url:
+            r = self.get_page(url)
+            pages += 1
+            if total is None:
+                total = r.headers.get("X-Total-Count")
+            body = r.json()
+            items.extend(body["items"])
+            url = body["next"]
+        print(f"{pages} pages")
         return items, total
 
 

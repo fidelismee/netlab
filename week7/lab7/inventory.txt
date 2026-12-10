@@ -1,0 +1,19 @@
+{
+  "lose_responses": 0.0,
+  "errors_503": 0.2
+}
+
+logged in as netops
+  503 Service Unavailable — retrying in 1.1s
+  503 Service Unavailable — retrying in 2.4s
+  429: rate limited — waiting 1s
+  429: rate limited — waiting 1s
+  503 Service Unavailable — retrying in 1.5s
+  429: rate limited — waiting 1s
+  503 Service Unavailable — retrying in 1.4s
+25 pages
+245 devices read (the API says 245), in 33 requests; saved devices.json
+  johor: 61
+  kl-hq: 62
+  penang: 61
+  pj-dc: 61
