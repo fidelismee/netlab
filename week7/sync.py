@@ -31,7 +31,11 @@ API = os.environ.get("LAB_API_URL", "http://api:8000").rstrip("/")
 NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 PROTOCOLS = ("any", "tcp", "udp", "icmp")
 ACL_FIELDS = ("action", "src", "dst", "protocol", "port", "description")
-MAX_FAILURES = 6  # 503s or lost responses in a row before giving up on one request
+# 503s or lost responses in a row before giving up on one request. Under the assignment's chaos
+# (30% lost, 20% 503) an attempt fails 44% of the time: 6 tries gave up on ~0.7% of requests
+# (evidence/apply-gave-up.txt); 10 tries, ~0.03%.
+MAX_FAILURES = 10
+MAX_BACKOFF = 8  # seconds: 1, 2, 4, 8, 8, 8...
 
 
 # ---------- intent: load and validate ----------
@@ -207,7 +211,7 @@ class Client:
         - 401: the token expired — log in again and resend (the server checked the token before
           doing anything, so nothing was applied);
         - 429: wait Retry-After and resend (rejected before anything was applied);
-        - 503 or no response at all: back off (1, 2, 4, 8, 16 s plus jitter) and resend — but only
+        - 503 or no response at all: back off (1, 2, 4, 8, 8... s plus jitter) and resend — but only
           if retry_lost says this request is safe to send twice; otherwise raise Unsafe;
         - DELETE answered 404 after an attempt got lost: the lost attempt did it, so it's done.
         Anything else is returned to the caller, who decides whether it's a success.
@@ -248,7 +252,7 @@ class Client:
                 lost_before = lost_before or r is None
                 if failures >= MAX_FAILURES:
                     raise Unsafe(f"{method} {path}: {why}, {failures} times in a row — giving up")
-                wait = 2 ** (failures - 1) + random.uniform(0, 0.5)
+                wait = min(2 ** (failures - 1), MAX_BACKOFF) + random.uniform(0, 0.5)
                 print(f"    {method} {path}: {why} — retrying in {wait:.1f}s")
                 time.sleep(wait)
                 continue
