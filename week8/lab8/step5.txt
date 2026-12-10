@@ -1,0 +1,32 @@
+$ pyang --strict example-wifi.yang && echo CLEAN
+CLEAN
+
+$ pyang -f tree example-wifi.yang
+module: example-wifi
+  +--rw wifi
+     +--rw network* [ssid]
+        +--rw ssid          string
+        +--rw vlan          -> /vl:vlans/vlan/id
+        +--rw security?     enumeration
+        +--rw passphrase?   string
+        +--rw bands*        enumeration
+        +--rw hidden?       boolean
+        +--ro clients?      uint32
+
+$ yanglint -t config example-wifi.yang wifi-good.json && echo VALID
+VALID
+
+$ yanglint -t config example-wifi.yang wifi-bad-1.json && echo VALID
+libyang err : A secured network needs a passphrase. (/example-wifi:wifi/network[ssid='Teras-Staff'])
+YANGLINT[E]: Failed to parse input data file "wifi-bad-1.json".
+(exit 1)
+
+$ yanglint -t config example-wifi.yang wifi-bad-2.json && echo VALID
+libyang err : Invalid leafref value "245" - no target instance "/vl:vlans/vl:vlan/vl:id" with the same value. (/example-wifi:wifi/network[ssid='Teras-Cameras']/vlan)
+YANGLINT[E]: Failed to parse input data file "wifi-bad-2.json".
+(exit 1)
+
+$ yanglint -t config example-wifi.yang /tmp/default-security.json   # wifi-bad-1 with security left out (default wpa3-personal)
+libyang err : A secured network needs a passphrase. (/example-wifi:wifi/network[ssid='Teras-Staff'])
+YANGLINT[E]: Failed to parse input data file "/tmp/default-security.json".
+(exit 1)

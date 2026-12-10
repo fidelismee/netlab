@@ -1,0 +1,24 @@
+{
+  "example-vlans:vlans": {
+    "vlan": [
+      {"id": 45, "name": "staff"},
+      {"id": 145, "name": "guests"}
+    ]
+  },
+  "example-wifi:wifi": {
+    "network": [
+      {
+        "ssid": "Teras-Guest",
+        "vlan": 145,
+        "security": "open",
+        "bands": ["2.4", "5"]
+      },
+      {
+        "ssid": "Teras-Staff",
+        "vlan": 45,
+        "security": "wpa2-personal",
+        "bands": ["5"]
+      }
+    ]
+  }
+}

@@ -77,3 +77,29 @@ rejected by one statement in `example-vlans.yang`:
 | `vlans-bad-port.json` | `Invalid leafref value "30" - no target instance "/vl:vlans/vl:vlan/vl:id"` | line 72, the `leafref` `path "/vl:vlans/vl:vlan/vl:id";` on `access-vlan`: VLAN 30 doesn't exist |
 | `vlans-bad-range.json` | `value "5000" is out of the allowed range` | line 16, `range "1..4094";` in `typedef vlan-id` |
 | `vlans-bad-voice.json` | `A voice VLAN needs a qos-priority.` | line 25, `must "not(purpose = 'voice') or qos-priority"` — the message is its `error-message` |
+
+### Step 5 — My own module, `example-wifi` ([`example-wifi.yang`](example-wifi.yang), [`lab8/step5.txt`](lab8/step5.txt))
+
+`pyang --strict` is `CLEAN`, and its tree matches the one in the handout line for line. How each
+rule from the specification is written:
+
+| Rule | YANG |
+| --- | --- |
+| list of networks keyed by ssid | `container wifi { list network { key "ssid"; … } }` |
+| ssid: 1 to 32 characters | `type string { length "1..32"; }` |
+| vlan: required, must exist | `type leafref { path "/vl:vlans/vl:vlan/vl:id"; }` + `mandatory true;` (with `import example-vlans { prefix vl; }`) |
+| security: three values, default wpa3-personal | `enumeration` + `default "wpa3-personal";` |
+| passphrase: 8 to 63, required unless open | `length "8..63"` on the leaf + a `must "security = 'open' or passphrase"` on the **list entry**. It can't be `mandatory true`, because it is only conditionally required |
+| bands: one or more of 2.4, 5, 6 | `leaf-list` of `enumeration` with `enum "2.4"; enum "5"; enum "6";` + `min-elements 1;` |
+| hidden: default false | `type boolean; default "false";` |
+| clients: reported, not set | `config false;` → `+--ro clients?` |
+
+`wifi-good.json` is `VALID`. My two bad files use my own VLANs 45 and 145. Both are rejected:
+
+- `wifi-bad-1.json` (Teras-Staff, `wpa2-personal`, no passphrase) → `A secured network needs a
+  passphrase.` at `/example-wifi:wifi/network[ssid='Teras-Staff']`: my `must`.
+- `wifi-bad-2.json` (Teras-Cameras on VLAN 245, which isn't defined) → `Invalid leafref value "245"
+  - no target instance "/vl:vlans/vl:vlan/vl:id"`: the leafref.
+- I also checked one more case: wifi-bad-1 with `security` left out entirely is still rejected.
+  libyang evaluates the `must` with the default `wpa3-personal` in place, so the default counts as
+  "secured".
