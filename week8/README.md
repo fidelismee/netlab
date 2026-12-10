@@ -181,3 +181,205 @@ exist only in data. The module is fine; the data breaks it.
 - A regression test that keeps old valid data (a 10-character passphrase) and validates it with
   yanglint against every new revision. It would be rejected.
 - A stricter comparison tool.
+
+---
+
+## Assignment — Give my intent a schema
+
+| File | What it is |
+| --- | --- |
+| [`intent.yaml`](intent.yaml) | My Week 7 intent, with its header now saying the rules live in the model |
+| [`wic2005-intent.yang`](wic2005-intent.yang) | G1/G4: the model, revision 2 (2026-12-11) |
+| [`old/wic2005-intent.yang`](old/wic2005-intent.yang) | G4: revision 1 (2026-12-10), the G1 model |
+| [`validate.py`](validate.py) | G2: course starter; I wrote `to_json()` |
+| [`sync.py`](sync.py) | G2: Week 7's `sync.py`, gated on `validate()`, with its Python checks removed |
+| [`tests/`](tests/) | G3: `good.yaml` and 21 `bad-*.yaml`, each breaking one rule |
+| [`evidence/`](evidence/) | `tests.txt`, `gate.txt`, `update.txt`, plus `g5.txt` and `shared-model.txt` for my answers. The `run_*.sh` scripts produced them |
+| [`scratch/`](scratch/) | G4's breaking copy, and the G5 shared-model experiment. Not my submitted module |
+
+### G1 — The model
+
+```
+module: wic2005-intent
+  +--rw intent
+     +--rw student-id-last4    string
+     +--rw vlan* [id]
+     |  +--rw id      uint16
+     |  +--rw name    string
+     +--rw acl
+        +--rw entry* [description]
+           +--rw description    string
+           +--rw action         enumeration
+           +--rw src            my-prefix
+           +--rw dst            my-prefix
+           +--rw protocol?      enumeration
+           +--rw port?          inet:port-number
+           +--rw log?           boolean          (revision 2)
+```
+
+`pyang --strict -p $M/ietf wic2005-intent.yang` is `CLEAN`. Each rule, and the YANG that enforces it:
+
+| Rule | How the model enforces it | Test |
+| --- | --- | --- |
+| VLAN ids 2 to 4094 | `uint16 { range "2..4094"; }` | `bad-vlan-1`, `bad-vlan-4095` |
+| each VLAN listed once | `list vlan { key "id"; }`: a repeated key is a `Duplicate instance` | `bad-vlan-duplicate` |
+| at least 6 VLANs | `min-elements 6;` | `bad-five-vlans` |
+| names: 1–32 letters, digits, `-`, `_` | `pattern '[A-Za-z0-9_-]{1,32}'` (YANG patterns are anchored) + `mandatory true` | `bad-vlan-name-space`, `bad-vlan-name-33` |
+| at least 4 ACL entries | `min-elements 4;` | `bad-three-acl` (keeps a permit, a deny and a port, so only the count is wrong) |
+| every entry has a description, unique | `list entry { key "description"; }`: a key is always required, and must be unique | `bad-no-description`, `bad-duplicate-description` |
+| ACL order kept | `ordered-by user;` | — |
+| addresses only from 10.45.0.0/16, always with a length | `typedef my-prefix`: `inet:ipv4-prefix` (requires `/len`) plus a `pattern` fixing `10.45.` and a length of 16–32 | `bad-src-outside-block`, `bad-dst-outside-block`, `bad-prefix-too-wide` (/8), `bad-no-prefix-length` |
+| at least one permit, one deny, one port | three `must` on `container acl`: `count(entry[action = 'permit']) >= 1`, `… 'deny' …`, `count(entry[port]) >= 1` | `bad-no-permit`, `bad-no-deny`, `bad-no-port` |
+| a port only on tcp or udp | `when "../protocol = 'tcp' or ../protocol = 'udp'"` on `port` | `bad-port-on-icmp`, `bad-port-on-any` |
+| ports 1 to 65535 | `inet:port-number { range "1..65535"; }` (the type alone allows 0) | `bad-port-0`, `bad-port-65536` |
+| protocol tcp/udp/icmp/any, default any | `enumeration` + `default "any";` | `bad-protocol-gre` |
+
+Where a raw pattern would be unreadable, I gave the rule its own `error-message`, such as `An
+address must be a prefix in my block, 10.45.0.0/16 …` or `The ACL needs at least one deny entry.`
+
+I tested each rule as I wrote it, as the lecture's `must` tip says. That caught two mistakes in my
+**tests** (one test never actually set the port; a 3-entry ACL also had no deny). It also showed
+that a port with `protocol` left out is rejected, because libyang evaluates the `when` with the
+default `any` in place.
+
+### G2 — The gate
+
+`to_json()` only renames and nests:
+
+- `student_id_last4` becomes `student-id-last4`.
+- `vlans` becomes `vlan`.
+- `acl` becomes `acl/entry`.
+
+Each value is copied as it is, and a missing key stays missing, so `mandatory` and `min-elements`
+see it. VLAN 4095 reaches yanglint as 4095. `--emit-json` writes the JSON before yanglint runs, so
+it is written for invalid intents too.
+
+`sync.py` calls `validate()` before anything else in `main()`. On `INVALID` it prints yanglint's
+messages and exits 1, before it creates a client, reads credentials or logs in.
+`check_intent()` and its `ipaddress`/`re` checks are gone. The only intent code left is
+`acl_entry()`, which fills in API defaults so entries can be compared. It doesn't check anything.
+
+### G3 — Proving it
+
+- [`evidence/tests.txt`](evidence/tests.txt): `sh run_tests.sh` gives **22 tests, `All tests
+  behaved as expected.`** `good.yaml` is accepted, and all 21 `bad-*.yaml` are rejected, each by
+  the rule it's named after.
+- [`evidence/gate.txt`](evidence/gate.txt): `sync.py tests/bad-port-on-icmp.yaml --dry-run` stops
+  with `INVALID … stopping before any request`, exit 1. With `env -u LAB_USERNAME -u LAB_PASSWORD`
+  it stops in exactly the same way, not with "Set LAB_USERNAME…".
+  - The API's access log has **0 lines before and 0 after**, and the audit shows 0 writes.
+  - For contrast, the valid intent then reaches the API: 3 requests, a plan of 12 changes,
+    0 writes.
+
+### G4 — Changing the model ([`evidence/update.txt`](evidence/update.txt))
+
+Revision 2 (2026-12-11) adds `leaf log { type boolean; }` to ACL entries. It is optional, with no
+default. `pyang -P $M/ietf --check-update-from old/wic2005-intent.yang wic2005-intent.yang` →
+**COMPATIBLE**. My revision-1 `intent.yaml` and all 22 tests behave the same under revision 2.
+
+The breaking change, in `scratch/wic2005-intent.yang` only: I removed `enum icmp` from `protocol`.
+pyang flags it twice:
+
+- `the enum 'icmp', defined at old/wic2005-intent.yang:135 is illegally removed`
+- `the value for enum 'any', has changed from 3 to 2`
+
+The second is a consequence of the first: enums without an explicit `value` are numbered by
+position.
+
+### G5 — My answers
+
+**Which rules could I not express in YANG, or only awkwardly? Where should they live, and why?**
+([`evidence/g5.txt`](evidence/g5.txt))
+
+- **A prefix with host bits set.** `10.45.40.5/24` is `VALID` under my model: `inet:ipv4-prefix`
+  and my pattern check the text, not the arithmetic. The lab API rejects it with `422 "src must be
+  a network in CIDR form"`, because Python's `ip_network(strict=True)` checks that the host bits
+  are zero. In YANG this would need an enormous pattern per prefix length, since XPath 1.0 has no
+  bitwise operators.
+- **"Inside my block"** I *could* express, but only as text: a regex on dotted decimals. It works
+  for a /16 on an octet boundary, but it isn't "subnet of", and it would be a mess for a /20 or
+  for IPv6.
+- **Rules about meaning:** an entry shadowed by an earlier one (never matched), two entries that
+  are identical apart from their description, or an address range that matches no VLAN. These
+  need comparisons across entries and address arithmetic. XPath can count and compare strings, but
+  it can't reason about overlapping prefixes.
+- **Where they should live:** in the server or device that owns the data, which must check every
+  write anyway (the API's 422 shows it does). A separate "semantic lint" step after the schema
+  check could catch them earlier; that step is code, because it needs address arithmetic. The
+  schema stays the contract: the structure, types and ranges that everyone can check with the
+  same public file.
+
+**My address rule is about my own block. How would one shared model express "the owner's
+block"?** The block becomes data, not a constant. The model already has `student-id-last4`, and
+XPath 1.0 can derive NN from it:
+
+`must "starts-with(., concat('10.', number(substring(/si:intent/si:student-id-last4, 3)), '.')) and
+number(substring-after(., '/')) >= 16"`
+
+`number()` turns `"07"` into 7, as the lab's rule requires. I tested this in
+[`scratch/shared/shared-intent.yang`](scratch/shared/shared-intent.yang)
+([`evidence/shared-model.txt`](evidence/shared-model.txt)):
+
+- owner 1945 accepts `10.45.20.0/24` and rejects `10.7.20.0/24`;
+- owner 4207 does the opposite;
+- both reject `10.45.0.0/8`.
+
+That only checks that the data is consistent with whatever id it claims. Proving the id really is
+the owner's is authorisation, so it belongs on the server. The API knows who logged in, and could
+fill in or check the block from that; in NETCONF/RESTCONF terms, that is NACM-style access
+control.
+
+**In Week 7's API, which data would be `config false`?**
+
+1. The **devices** inventory (`/api/v1/devices`): `model`, `os_version`, `mgmt_ip`. It is
+   discovered, not set, and the API only allows GET.
+2. The **ACL entry `id`**, assigned by the server on POST and marked `readOnly` in its OpenAPI.
+3. The **audit log** (`/api/v1/lab/audit`): what was actually changed, and when.
+
+Others include `X-Total-Count`, token expiry and the rate-limit bucket.
+
+**If the API validated against my model, what would its 422 tell a client that it can't now?**
+Today, `PUT /vlans/4095` gives `422 {"error": "id must be a VLAN number from 1 to 4094"}`. That is
+one English sentence, and it doesn't even agree with my rule (VLAN 1 is not mine to set).
+
+Validated against a model, the error would carry:
+
+- the exact **path** of the offending node (`/wic2005-intent:intent/vlan/id`);
+- **which** constraint failed: the range, a `must` and its `error-message`, a `when`, or a missing
+  key;
+- every problem at once, rather than only the first.
+
+In RESTCONF form, that is `error-type`, `error-tag` (`invalid-value`, `data-missing`),
+`error-path` and `error-message`.
+
+Above all, client and server would share one published contract. The client can run the same
+check before it sends anything (as `sync.py` now does), and gets the same answer.
+
+**Which change in G4 would break `sync.py` or someone else's client, and why didn't mine?** The
+scratch change, removing `icmp`, would break both:
+
+- My own intent's first entry (`netmgmt-ping-all`) is `icmp`. Under that revision `validate()`
+  would reject it, and `sync.py` would refuse to run an intent that worked yesterday.
+- Any client that stored enums by number would see `any` silently become 2.
+
+Revision 2 doesn't break mine, because it only adds an optional leaf with no default: every
+revision-1 document means the same under revision 2. Still, adding isn't free for everyone
+([`evidence/g5.txt`](evidence/g5.txt)):
+
+- A strict client still on revision 1 rejects data that uses the new field: `Node "log" not found
+  as a child of "entry"`. That is why devices advertise which revisions they implement.
+- My `sync.py` accepts `log: true` and then **silently ignores** it, because `acl_entry()` copies
+  only the fields the API has. If the API later supported logging, sync would never apply it, and
+  wouldn't notice the drift.
+
+**A measured round-trip time for each entry: configuration or state?** State. Nobody sets it; the
+network measures it. In YANG it is a node marked `config false`, for example
+`leaf rtt { type uint32; units "milliseconds"; config false; }`. In the tree it shows as `+--ro`,
+like `clients` in Step 6. It must never be in `intent.yaml` or in `-t config` data. I would read
+it from the NMDA **`<operational>`** datastore: the configuration in use, plus state.
+
+---
+
+## AI use
+
+I used Claude to understand the lab and troubleshoot the lab.
