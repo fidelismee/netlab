@@ -29,10 +29,19 @@ def to_json(intent):
     Copy the values across as they are, even wrong ones: a VLAN 4095 in the YAML must reach
     yanglint as 4095, so that your model is what rejects it.
     """
-    # TODO: build and return the JSON your module expects. The top-level name carries the module
-    # name, as in the lab's example-vlans data: {"wic2005-intent:...": {...}}. Use the node names
-    # from your own module (pyang -f tree shows them).
-    raise NotImplementedError("to_json() isn't written yet")
+    # Only renaming and nesting, never checking: each key that is present is copied with its value
+    # untouched; a key that is missing stays missing, so the model's mandatory/min-elements see it.
+    #   student_id_last4 -> intent/student-id-last4
+    #   vlans[]          -> intent/vlan[]          (list keyed by id)
+    #   acl[]            -> intent/acl/entry[]     (list keyed by description, ordered-by user)
+    body = {}
+    if "student_id_last4" in intent:
+        body["student-id-last4"] = intent["student_id_last4"]
+    if "vlans" in intent:
+        body["vlan"] = intent["vlans"]
+    if "acl" in intent:
+        body["acl"] = {"entry": intent["acl"]}
+    return {"wic2005-intent:intent": body}
 
 
 def validate(path, emit=None):
