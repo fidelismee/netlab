@@ -103,3 +103,17 @@ rule from the specification is written:
 - I also checked one more case: wifi-bad-1 with `security` left out entirely is still rejected.
   libyang evaluates the `must` with the default `wpa3-personal` in place, so the default counts as
   "secured".
+
+### Step 6 — Configuration or state? ([`lab8/step6.txt`](lab8/step6.txt))
+
+| Command | Result | Why |
+| --- | --- | --- |
+| `yanglint -t config example-vlans.yang vlans-state.json` | rejected: `Unexpected data state node "member-count"` and `"oper-status"` | `-t config` = a configuration datastore (`<running>`/`<candidate>`), where `config false` nodes can't exist |
+| `yanglint example-vlans.yang vlans-state.json` | `VALID` | no `-t` = all of a device's data, like `<operational>`: config **and** state |
+| `yanglint -p $M $IF interfaces.json` | rejected, 8 messages: `Mandatory node "admin-status"`, `"oper-status"`, `"if-index"`, `statistics/"discontinuity-time"` missing, for both eth1 and lo0 | As full device data, the model's mandatory **state** leaves must be there, and only a device can report them |
+| `yanglint -t config example-wifi.yang wifi-clients.json` | rejected: `Unexpected data state node "clients"` | my `clients` is `config false` |
+| `yanglint example-wifi.yang wifi-clients.json` | `VALID` | — |
+
+`wifi-good.json` (what I write) belongs in **`<running>`** (or `<candidate>`, then committed). A
+device's answer, with `"clients": 12` filled in by the device, comes from **`<operational>`**: the
+configuration in use plus the state the device measures.

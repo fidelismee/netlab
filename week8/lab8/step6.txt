@@ -1,0 +1,31 @@
+$ yanglint -t config example-vlans.yang vlans-state.json
+libyang err : Unexpected data state node "member-count" found. (/example-vlans:vlans/vlan[id='10']/member-count) (line 7)
+libyang err : Unexpected data state node "oper-status" found. (/example-vlans:ports/port[name='eth1']/oper-status) (line 22)
+YANGLINT[E]: Failed to parse input data file "vlans-state.json".
+(exit 1)
+
+$ yanglint example-vlans.yang vlans-state.json && echo VALID
+VALID
+(exit 0)
+
+$ yanglint -p $M $IF interfaces.json
+libyang err : Mandatory node "admin-status" instance does not exist. (/ietf-interfaces:interfaces/interface[name='eth1'])
+libyang err : Mandatory node "oper-status" instance does not exist. (/ietf-interfaces:interfaces/interface[name='eth1'])
+libyang err : Mandatory node "if-index" instance does not exist. (/ietf-interfaces:interfaces/interface[name='eth1'])
+libyang err : Mandatory node "discontinuity-time" instance does not exist. (/ietf-interfaces:interfaces/interface[name='eth1']/statistics)
+libyang err : Mandatory node "admin-status" instance does not exist. (/ietf-interfaces:interfaces/interface[name='lo0'])
+libyang err : Mandatory node "oper-status" instance does not exist. (/ietf-interfaces:interfaces/interface[name='lo0'])
+libyang err : Mandatory node "if-index" instance does not exist. (/ietf-interfaces:interfaces/interface[name='lo0'])
+libyang err : Mandatory node "discontinuity-time" instance does not exist. (/ietf-interfaces:interfaces/interface[name='lo0']/statistics)
+YANGLINT[E]: Failed to parse input data file "interfaces.json".
+(exit 1)
+
+$ yanglint -t config example-wifi.yang wifi-clients.json && echo VALID
+libyang err : Unexpected data state node "clients" found. (/example-wifi:wifi/network[ssid='Staff']/clients) (line 33)
+YANGLINT[E]: Failed to parse input data file "wifi-clients.json".
+(exit 1)
+
+$ yanglint example-wifi.yang wifi-clients.json && echo VALID
+VALID
+(exit 0)
+
