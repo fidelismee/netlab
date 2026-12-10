@@ -1,0 +1,64 @@
+$ curl -s http://api:8000/api/v1/lab/chaos
+{
+  "lose_responses": 0.5,
+  "errors_503": 0.0
+}
+
+== run 1: python3 retry_safe.py 1945
+Idempotency-Key: retry-safe-b4fb46ef-3579-48af-94f4-f99ba386043c
+attempt 1: no response (ConnectionError) — trying again with the same key
+attempt 2: 201 Created (replayed: already applied): {'id': 12, 'action': 'deny', 'src': '10.45.30.0/24', 'dst': '10.45.20.0/24', 'protocol': 'tcp', 'port': 22, 'description': 'guests may not SSH to servers'}
+== run 2: python3 retry_safe.py 1945
+Idempotency-Key: retry-safe-5ded8b41-7ee6-43b9-8a27-4e7567120e92
+attempt 1: 201 Created: {'id': 13, 'action': 'deny', 'src': '10.45.30.0/24', 'dst': '10.45.20.0/24', 'protocol': 'tcp', 'port': 22, 'description': 'guests may not SSH to servers'}
+== run 3: python3 retry_safe.py 1945
+Idempotency-Key: retry-safe-c1a0f8a4-1f28-4121-8ce6-c0678aff4844
+attempt 1: no response (ConnectionError) — trying again with the same key
+attempt 2: 201 Created (replayed: already applied): {'id': 14, 'action': 'deny', 'src': '10.45.30.0/24', 'dst': '10.45.20.0/24', 'protocol': 'tcp', 'port': 22, 'description': 'guests may not SSH to servers'}
+== run 4: python3 retry_safe.py 1945
+Idempotency-Key: retry-safe-78bb71ad-3cfc-4579-a9cf-a0ae82603602
+attempt 1: no response (ConnectionError) — trying again with the same key
+attempt 2: 201 Created (replayed: already applied): {'id': 15, 'action': 'deny', 'src': '10.45.30.0/24', 'dst': '10.45.20.0/24', 'protocol': 'tcp', 'port': 22, 'description': 'guests may not SSH to servers'}
+$ curl -s http://api:8000/api/v1/lab/audit
+{
+  "writes": 4,
+  "items": [
+    {
+      "seq": 14,
+      "time": "08:30:07",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 12: deny 10.45.30.0/24 \u2192 10.45.20.0/24 tcp/22"
+    },
+    {
+      "seq": 15,
+      "time": "08:30:09",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 13: deny 10.45.30.0/24 \u2192 10.45.20.0/24 tcp/22"
+    },
+    {
+      "seq": 16,
+      "time": "08:30:10",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 14: deny 10.45.30.0/24 \u2192 10.45.20.0/24 tcp/22"
+    },
+    {
+      "seq": 17,
+      "time": "08:30:12",
+      "method": "POST",
+      "path": "/api/v1/acl/entries",
+      "status": 201,
+      "change": "added ACL entry 15: deny 10.45.30.0/24 \u2192 10.45.20.0/24 tcp/22"
+    }
+  ]
+}
+$ curl -s -X PUT http://api:8000/api/v1/lab/chaos -d {}
+{
+  "lose_responses": 0.0,
+  "errors_503": 0.0
+}

@@ -1,0 +1,26 @@
+{
+  "lose_responses": 0.5,
+  "errors_503": 0.0
+}
+
+== run 1: python3 retry_naive.py 1945
+attempt 1: no response (ConnectionError) — trying again
+attempt 2: 201 Created: {'id': 5, 'action': 'deny', 'src': '10.45.30.0/24', 'dst': '10.45.20.0/24', 'protocol': 'tcp', 'port': 22, 'description': 'guests may not SSH to servers'}
+== run 2: python3 retry_naive.py 1945
+attempt 1: no response (ConnectionError) — trying again
+attempt 2: 201 Created: {'id': 7, 'action': 'deny', 'src': '10.45.30.0/24', 'dst': '10.45.20.0/24', 'protocol': 'tcp', 'port': 22, 'description': 'guests may not SSH to servers'}
+== run 3: python3 retry_naive.py 1945
+attempt 1: no response (ConnectionError) — trying again
+attempt 2: no response (ConnectionError) — trying again
+attempt 3: no response (ConnectionError) — trying again
+attempt 4: 201 Created: {'id': 11, 'action': 'deny', 'src': '10.45.30.0/24', 'dst': '10.45.20.0/24', 'protocol': 'tcp', 'port': 22, 'description': 'guests may not SSH to servers'}
+$ curl -s http://api:8000/api/v1/lab/audit
+writes: 8
+  6 POST added ACL entry 4: deny 10.45.30.0/24 → 10.45.20.0/24 tcp/22
+  7 POST added ACL entry 5: deny 10.45.30.0/24 → 10.45.20.0/24 tcp/22
+  8 POST added ACL entry 6: deny 10.45.30.0/24 → 10.45.20.0/24 tcp/22
+  9 POST added ACL entry 7: deny 10.45.30.0/24 → 10.45.20.0/24 tcp/22
+  10 POST added ACL entry 8: deny 10.45.30.0/24 → 10.45.20.0/24 tcp/22
+  11 POST added ACL entry 9: deny 10.45.30.0/24 → 10.45.20.0/24 tcp/22
+  12 POST added ACL entry 10: deny 10.45.30.0/24 → 10.45.20.0/24 tcp/22
+  13 POST added ACL entry 11: deny 10.45.30.0/24 → 10.45.20.0/24 tcp/22
