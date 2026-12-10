@@ -1,0 +1,47 @@
+$ diff old/example-wifi.yang example-wifi.yang
+12a13,16
+>   revision 2026-12-11 {
+>     description
+>       "Add max-clients, an optional limit on connected devices.";
+>   }
+94a99,103
+>       }
+>       leaf max-clients {
+>         type uint16;
+>         description
+>           "The most devices this network admits at once; no limit if not set.";
+
+$ pyang --strict example-wifi.yang && echo CLEAN
+CLEAN
+
+$ pyang -P . --check-update-from old/example-wifi.yang example-wifi.yang && echo COMPATIBLE
+COMPATIBLE
+(exit 0)
+
+== breaking change: make passphrase mandatory
+71a72
+>         mandatory true;
+$ pyang -P . --check-update-from old/example-wifi.yang /tmp/new/example-wifi.yang && echo COMPATIBLE
+/tmp/new/example-wifi.yang:72: error: the mandatory 'true' is illegally added
+(exit 1)
+
+== breaking change: remove hidden
+94,99d93
+<       leaf hidden {
+<         type boolean;
+<         default "false";
+<         description
+<           "Whether the SSID is left out of beacons.";
+<       }
+$ pyang -P . --check-update-from old/example-wifi.yang /tmp/new/example-wifi.yang && echo COMPATIBLE
+/tmp/new/example-wifi.yang:25: error: the leaf 'hidden', defined at old/example-wifi.yang:90 is illegally removed
+(exit 1)
+
+== breaking change: narrow passphrase to 12..63
+70c70
+<           length "8..63";
+---
+>           length "12..63";
+$ pyang -P . --check-update-from old/example-wifi.yang /tmp/new/example-wifi.yang && echo COMPATIBLE
+COMPATIBLE
+(exit 0)

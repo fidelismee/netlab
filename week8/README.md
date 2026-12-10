@@ -117,3 +117,65 @@ rule from the specification is written:
 `wifi-good.json` (what I write) belongs in **`<running>`** (or `<candidate>`, then committed). A
 device's answer, with `"clients": 12` filled in by the device, comes from **`<operational>`**: the
 configuration in use plus the state the device measures.
+
+### Step 7 — Models change ([`lab8/step7.txt`](lab8/step7.txt))
+
+`old/example-wifi.yang` is revision 2026-12-10. The new `example-wifi.yang` adds revision
+**2026-12-11** at the top, and an optional `leaf max-clients { type uint16; }`. `pyang -P .
+--check-update-from old/example-wifi.yang example-wifi.yang` says **COMPATIBLE**: adding an
+optional node breaks nobody.
+
+I tried the three breaking changes on a copy in `/tmp/new`, one at a time, so the real module was
+never broken:
+
+| Breaking change | pyang's verdict |
+| --- | --- |
+| `passphrase` made `mandatory true` | **caught**: `error: the mandatory 'true' is illegally added` |
+| `hidden` removed | **caught**: `error: the leaf 'hidden', defined at old/example-wifi.yang:90 is illegally removed` |
+| `passphrase` narrowed to `length "12..63"` | **missed**: `COMPATIBLE` (exit 0) |
+
+By the lecture's table (Part 6, following RFC 7950 §11) **all three** are breaking. Narrowing a
+length, range or pattern makes values that used to be valid invalid: a 10-character passphrase
+that a client sent yesterday is rejected today. So pyang should have caught all three. It compares
+the structure (nodes, `mandatory`, `config`, types), but in 2.7.1 it doesn't compare
+`length` restrictions.
+
+### Lab wrap-up
+
+**Why is an interface's type an `identityref`, not an `enumeration`? What can IANA do without
+changing `ietf-interfaces`?** An enumeration is closed: its values are fixed in the module that
+defines it, so every new interface type would need a new revision of `ietf-interfaces`. An
+identityref accepts any identity derived from a base (`if:interface-type`), in any module. IANA
+keeps its own module, `iana-if-type`, with 292 types derived from that base, and can add new types
+(a new `identity … { base iana-interface-type; }`) on its own schedule. A vendor can do the same in
+its own module. `ietf-interfaces` (RFC 8343) never changes.
+
+**Why is IPv4 added by a separate module's `augment`, rather than written into
+`ietf-interfaces`?** Separation and independence. Not every interface or device does IP. IPv4 and
+IPv6 are maintained separately, in their own RFC (8344) and revisions. Other protocols (VLAN
+sub-interfaces, MPLS, vendor features) extend the same `interface` list the same way, without the
+base model knowing about them. A device advertises only the modules it implements, and a client
+that doesn't know `ietf-ip` still understands the interface.
+
+**`interfaces.json` is valid as configuration and invalid as a device's full data. What's missing,
+and who supplies it?** The mandatory state leaves: `admin-status`, `oper-status`, `if-index`, and
+`statistics/discontinuity-time`, for both eth1 and lo0 (Step 6). They are `config false`, so I
+can't write them. The **device** supplies them, measured at run time, and a client reads them from
+`<operational>`.
+
+**Which mistakes does `pyang --strict` find, and which only `yanglint`? Why can't pyang find the
+second kind?** pyang checks the **module**: YANG syntax, undefined prefixes or types, broken
+`leafref` paths and XPath in the schema, missing descriptions or namespaces under `--strict`, and
+compatibility between revisions. yanglint checks **data** against the module: a prefix length of
+33, an unknown identity, `10.45.1.300`, a missing key, a voice VLAN without qos-priority, a
+`leafref` to a VLAN that doesn't exist. pyang never sees an instance document, and those mistakes
+exist only in data. The module is fine; the data breaks it.
+
+**Which breaking change did `--check-update-from` miss? What would have caught it?** Narrowing
+`passphrase` from `length "8..63"` to `"12..63"`. What would catch it:
+
+- Reading the diff against RFC 7950 §11's rules in review: a `length`, `range` or `pattern` may only
+  grow.
+- A regression test that keeps old valid data (a 10-character passphrase) and validates it with
+  yanglint against every new revision. It would be rejected.
+- A stricter comparison tool.

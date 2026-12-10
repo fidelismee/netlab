@@ -10,6 +10,10 @@ module example-wifi {
   description
     "Teras Hub's Wi-Fi networks, each carried on a VLAN from example-vlans.";
 
+  revision 2026-12-11 {
+    description
+      "Add max-clients, an optional limit on connected devices.";
+  }
   revision 2026-12-10 {
     description
       "Initial revision.";
@@ -92,6 +96,11 @@ module example-wifi {
         default "false";
         description
           "Whether the SSID is left out of beacons.";
+      }
+      leaf max-clients {
+        type uint16;
+        description
+          "The most devices this network admits at once; no limit if not set.";
       }
       leaf clients {
         type uint32;
