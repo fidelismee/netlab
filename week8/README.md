@@ -65,3 +65,15 @@ For my address **10.45.1.1/24 on eth1**:
 | lo0 without a name | `List instance is missing its key "name".` | `/ietf-interfaces:interfaces/interface` | — |
 
 The path in the last row stops at `interface`, because without its key the entry can't be named.
+
+### Step 4 — The lecture's module, for real ([`lab8/step4.txt`](lab8/step4.txt))
+
+`pyang --strict example-vlans.yang` is `CLEAN`, and `vlans-good.json` passes. Each bad file is
+rejected by one statement in `example-vlans.yang`:
+
+| File | yanglint's message | Statement that rejected it |
+| --- | --- | --- |
+| `vlans-bad-name.json` | `"Guest WiFi" does not conform to "[a-z][a-z0-9-]*"` | line 34, `pattern '[a-z][a-z0-9-]*';` on `name` (capitals and a space) |
+| `vlans-bad-port.json` | `Invalid leafref value "30" - no target instance "/vl:vlans/vl:vlan/vl:id"` | line 72, the `leafref` `path "/vl:vlans/vl:vlan/vl:id";` on `access-vlan`: VLAN 30 doesn't exist |
+| `vlans-bad-range.json` | `value "5000" is out of the allowed range` | line 16, `range "1..4094";` in `typedef vlan-id` |
+| `vlans-bad-voice.json` | `A voice VLAN needs a qos-priority.` | line 25, `must "not(purpose = 'voice') or qos-priority"` — the message is its `error-message` |
