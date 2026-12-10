@@ -1,0 +1,171 @@
+module wic2005-intent {
+  yang-version 1.1;
+  namespace "urn:wic2005:intent";
+  prefix wi;
+
+  import ietf-inet-types {
+    prefix inet;
+    reference
+      "RFC 6991: Common YANG Data Types";
+  }
+
+  organization
+    "WIC2005 lab portfolio, student ...1945";
+  contact
+    "The owner of the netlab repository.";
+  description
+    "The desired state of my lab network: the VLANs and the ordered ACL that sync.py makes the
+     lab API hold. Every rule that Week 7's intent.yaml kept in comments is enforced here.
+     Addresses come from my own block, 10.45.0.0/16.";
+
+  revision 2026-12-10 {
+    description
+      "Initial revision: VLANs and ACL entries, with every Week 7 rule, plus unique ACL
+       descriptions.";
+    reference
+      "WIC2005 Week 8 assignment, G1.";
+  }
+
+  typedef my-prefix {
+    type inet:ipv4-prefix {
+      pattern '10\.45\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.'
+            + '(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])/(1[6-9]|2[0-9]|3[0-2])' {
+        error-message "An address must be a prefix in my block, 10.45.0.0/16, such as 10.45.20.0/24.";
+      }
+    }
+    description
+      "An IPv4 prefix, always written with its length, inside 10.45.0.0/16: the first two octets
+       are 10.45 and the length is 16 to 32. A shorter length would reach outside the block.";
+  }
+
+  container intent {
+    description
+      "Everything the lab API should hold, and nothing else (apart from VLAN 1).";
+
+    leaf student-id-last4 {
+      type string {
+        pattern '[0-9]{4}';
+      }
+      mandatory true;
+      description
+        "The last 4 digits of my student ID; never the full ID.";
+    }
+
+    list vlan {
+      key "id";
+      min-elements 6;
+      description
+        "My VLANs. The key makes each id appear once; at least 6 are required.";
+      leaf id {
+        type uint16 {
+          range "2..4094" {
+            error-message "A VLAN id must be 2 to 4094: VLAN 1 belongs to the API.";
+          }
+        }
+        description
+          "The 802.1Q VLAN id.";
+      }
+      leaf name {
+        type string {
+          pattern '[A-Za-z0-9_-]{1,32}' {
+            error-message "A VLAN name is 1 to 32 letters, digits, '-' or '_'.";
+          }
+        }
+        mandatory true;
+        description
+          "The VLAN's name.";
+      }
+    }
+
+    container acl {
+      must "count(entry[action = 'permit']) >= 1" {
+        error-message "The ACL needs at least one permit entry.";
+      }
+      must "count(entry[action = 'deny']) >= 1" {
+        error-message "The ACL needs at least one deny entry.";
+      }
+      must "count(entry[port]) >= 1" {
+        error-message "At least one ACL entry needs a port.";
+      }
+      description
+        "The ACL, evaluated in order: first match wins.";
+
+      list entry {
+        key "description";
+        ordered-by user;
+        min-elements 4;
+        description
+          "One ACL entry. The description is the key, so every entry must have one and no two
+           entries may share it; ordered-by user keeps the order the intent gives.";
+        leaf description {
+          type string {
+            length "1..64";
+          }
+          description
+            "What the entry is for; unique within the ACL.";
+        }
+        leaf action {
+          type enumeration {
+            enum permit {
+              description
+                "Let matching traffic through.";
+            }
+            enum deny {
+              description
+                "Drop matching traffic.";
+            }
+          }
+          mandatory true;
+          description
+            "What to do with matching traffic.";
+        }
+        leaf src {
+          type my-prefix;
+          mandatory true;
+          description
+            "Source prefix.";
+        }
+        leaf dst {
+          type my-prefix;
+          mandatory true;
+          description
+            "Destination prefix.";
+        }
+        leaf protocol {
+          type enumeration {
+            enum tcp {
+              description
+                "TCP.";
+            }
+            enum udp {
+              description
+                "UDP.";
+            }
+            enum icmp {
+              description
+                "ICMP.";
+            }
+            enum any {
+              description
+                "Any IP protocol.";
+            }
+          }
+          default "any";
+          description
+            "The protocol to match.";
+        }
+        leaf port {
+          when "../protocol = 'tcp' or ../protocol = 'udp'" {
+            description
+              "A port only means something for TCP or UDP.";
+          }
+          type inet:port-number {
+            range "1..65535";
+          }
+          description
+            "Destination port; only on tcp or udp entries.";
+        }
+      }
+    }
+  }
+}
